@@ -6,6 +6,7 @@ Allow: /
 Allow: /blog/
 Allow: /tags/
 Allow: /archives/
+Disallow: /api/search.json
 
 Sitemap: ${sitemapURL.href}
 `;
