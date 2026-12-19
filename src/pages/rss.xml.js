@@ -5,7 +5,11 @@ import { getCollection } from 'astro:content';
 export async function GET(context) {
   const collection = 'blog';
   // id,slug,body,collection,data,render
-  const blog = await getCollection(collection);
+  const blog = (await getCollection(collection))
+    .filter((post) => !post.data.draft)
+    .sort((a, b) => new Date(b.data.date).valueOf() - new Date(a.data.date).valueOf())
+    // Feed readers only need recent items; the full archive made this feed huge.
+    .slice(0, 50);
   return rss({
     // `<title>` field in output xml
     title: siteConfig.title,
@@ -21,7 +25,8 @@ export async function GET(context) {
       description: post.data.description,
       link: context.site + collection + '/' + post.id,
       pubDate: post.data.date,
-      content: post.body
+      // Full post bodies made this feed ~24 MB; feed readers and crawlers
+      // poll it often, so ship only the description and link.
     })),
   });
 }

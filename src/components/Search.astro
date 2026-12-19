@@ -30,10 +30,30 @@
     }
   }
 
-  async function initialize() {
-    const response = await fetch('/api/search.json')
-    searchData = await response.json()
+  // The search index holds the full text of every post (~24 MB), so it is
+  // fetched only when the user opens search, not on every page load.
+  let searchDataPromise = null
 
+  function loadSearchData() {
+    if (!searchDataPromise) {
+      searchDataPromise = fetch('/api/search.json')
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`)
+          return response.json()
+        })
+        .then((data) => {
+          searchData = data
+          return data
+        })
+        .catch((err) => {
+          searchDataPromise = null // allow retry on next open
+          throw err
+        })
+    }
+    return searchDataPromise
+  }
+
+  async function initialize() {
     searchInput = document.getElementById('search-input')
     searchResults = document.getElementById('search-results')
     searchModal = document.getElementById('search-modal')
@@ -68,6 +88,7 @@
   function openModal() {
     searchModal?.classList.remove('hidden')
     searchInput?.focus()
+    loadSearchData().catch(() => {})
   }
 
   function closeModal() {
@@ -86,8 +107,28 @@
     return text.replace(regex, '<mark class="bg-yellow-200 dark:bg-yellow-800">$1</mark>')
   }
 
-  function handleSearch(e) {
+  async function handleSearch(e) {
     const query = e.target.value.toLowerCase()
+
+    if (query && !searchData.length) {
+      searchResults.innerHTML = `
+        <div class="p-4 text-gray-500 dark:text-gray-400">
+          Loading...
+        </div>
+      `
+      try {
+        await loadSearchData()
+      } catch {
+        searchResults.innerHTML = `
+          <div class="p-4 text-gray-500 dark:text-gray-400">
+            Search is unavailable right now. Please try again.
+          </div>
+        `
+        return
+      }
+      // The user may have kept typing while the index loaded
+      if (e.target.value.toLowerCase() !== query) return
+    }
 
     if (!query) {
       searchResults.innerHTML = `
